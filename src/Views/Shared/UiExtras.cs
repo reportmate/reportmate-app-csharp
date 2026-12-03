@@ -181,6 +181,7 @@ public static partial class Ui
 
     private static Geometry Arc(double cx, double cy, double r, double startDeg, double sweepDeg)
     {
+        if (sweepDeg >= 360) return new EllipseGeometry(new Point(cx, cy), r, r);
         var startRad = startDeg * Math.PI / 180;
         var endRad = (startDeg + sweepDeg) * Math.PI / 180;
         var p1 = new Point(cx + r * Math.Cos(startRad), cy + r * Math.Sin(startRad));

@@ -86,6 +86,17 @@ public class ApplicationsReportTests
     }
 
     [Fact]
+    public void AVersionRangeSurvivesCopyingTheWebLink()
+    {
+        var state = State("reportmate://applications?olderThan=10.2.30.108&newerThan=10.2.30.89");
+        Assert.Equal("10.2.30.108", state.OlderThan);
+        Assert.Equal("10.2.30.89", state.NewerThan);
+        var copied = State(state.Link().ToWebUrl("https://example.com"));
+        Assert.Equal(state.OlderThan, copied.OlderThan);
+        Assert.Equal(state.NewerThan, copied.NewerThan);
+    }
+
+    [Fact]
     public void TheDashboardsAppUsageHeaderLinkOpensUsageWithItsScope()
     {
         // The link InsightCards.HeaderLink serves for the App Usage card.

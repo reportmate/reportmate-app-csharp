@@ -34,6 +34,7 @@ public sealed class ApplicationsReportPage : FleetPage
     private string _toggleSearch = "";
     private bool _togglesOpen;
     private bool _widgetsOpen = true;
+    private bool _versionListView;
     private ApplicationsReport.UsageMetric _metric = ApplicationsReport.UsageMetric.Launches;
 
     /// <summary>The chip cloud draws this many names before asking for a narrower search.</summary>
@@ -47,7 +48,13 @@ public sealed class ApplicationsReportPage : FleetPage
     /// toolbar's platform changes, and without it the rebuilt report would forget
     /// which applications it was about.
     /// </param>
-    public ApplicationsReportPage(DeepLink? carried = null) => _carried = carried;
+    public ApplicationsReportPage(DeepLink? carried = null, bool versionListView = false)
+    {
+        _carried = carried;
+        _versionListView = versionListView;
+    }
+
+    internal bool VersionListView => _versionListView;
 
     /// <summary>The link that reopens this report as it is showing now.</summary>
     public DeepLink CurrentLink() => _state.Link();
@@ -68,7 +75,12 @@ public sealed class ApplicationsReportPage : FleetPage
         var platform = ApplicationsReport.PlatformToken(state.Platform, PlatformFilter.Label);
 
         var page = new StackPanel();
-        page.Children.Add(Ui.TabHeader(Area.Title, Area.Subtitle, Area.Glyph, Area.Accent, ModeSwitch(state)));
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(ModeSwitch(state));
+        var copy = new Button { Content = "Copy link", Margin = new Thickness(8, 0, 0, 0) };
+        copy.Click += (_, _) => ClipboardHelper.Copy(CurrentLink().ToWebUrl(ConfigManager.Instance.WebDashboardUrl));
+        actions.Children.Add(copy);
+        page.Children.Add(Ui.TabHeader(Area.Title, Area.Subtitle, Area.Glyph, Area.Accent, actions));
 
         // The chip cloud's names and the device list Missing subtracts from come from
         // one read, taken once: they change on the scale of days, not refreshes.
@@ -246,7 +258,7 @@ public sealed class ApplicationsReportPage : FleetPage
         top.Children.Add(search);
         if (state.Apps.Count > 0)
         {
-            var clear = Ui.IconButton("", "Clear selection", (_, _) => Apply(state with { Apps = [], Versions = [], Missing = false }));
+            var clear = Ui.IconButton("", "Clear selection", (_, _) => Apply(state with { Apps = [], Versions = [], OlderThan = null, NewerThan = null, Missing = false }));
             clear.Margin = new Thickness(8, 0, 0, 0);
             top.Children.Add(clear);
         }
@@ -296,12 +308,13 @@ public sealed class ApplicationsReportPage : FleetPage
     private void Versions(StackPanel page, State state, IReadOnlyList<ApplicationsReport.Installed> rows,
         IReadOnlyDictionary<string, ApplicationsReport.VersionBucket>? distribution, bool capped)
     {
-        var shown = ApplicationsReport.WithVersions(rows, state.Versions);
+        var shown = ApplicationsReport.WithVersions(rows, state.Versions, state.OlderThan, state.NewerThan);
         var devices = shown.Select(r => r.Serial).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         page.Children.Add(Spaced(Ui.Caption($"{shown.Count:N0} applications across {devices:N0} devices"), 14));
 
         var cards = VersionCards(state, ApplicationsReport.VersionAnalysis(distribution, rows));
         if (cards is not null) page.Children.Add(cards);
+        page.Children.Add(Spaced(VersionRangeControls(state), 10));
 
         var table = new FilteredTable<InstalledRow>("Applications", "{0} of {1} installed applications",
                 shown.Select(r => new InstalledRow { Row = r }).ToList(), (r, q) => r.Matches(q),
@@ -331,41 +344,217 @@ public sealed class ApplicationsReportPage : FleetPage
                 + "Choose applications above for the whole fleet's count; the version cards use the server's count when they can."), 8));
     }
 
+    private UIElement VersionRangeControls(State state)
+    {
+        var row = new WrapPanel();
+        TextBox AddField(string label, string? value)
+        {
+            var field = new TextBox { Text = value ?? "", Width = 125, ToolTip = "Enter a numeric application version" };
+            System.Windows.Automation.AutomationProperties.SetName(field, label);
+            var group = new StackPanel { Margin = new Thickness(0, 0, 10, 4) };
+            group.Children.Add(Ui.Caption(label));
+            group.Children.Add(field);
+            row.Children.Add(group);
+            return field;
+        }
+        var newer = AddField("Newer than", state.NewerThan);
+        var older = AddField("Older than", state.OlderThan);
+        void AddButton(string title, Action apply)
+        {
+            var button = new Button { Content = title, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 10, 4) };
+            button.Click += (_, _) => apply();
+            row.Children.Add(button);
+        }
+        void ApplyRange() => Apply(state with
+        {
+            NewerThan = string.IsNullOrWhiteSpace(newer.Text) ? null : newer.Text.Trim(),
+            OlderThan = string.IsNullOrWhiteSpace(older.Text) ? null : older.Text.Trim(),
+        });
+        AddButton("Apply range", ApplyRange);
+        foreach (var field in new[] { newer, older })
+            field.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; ApplyRange(); } };
+        if (state.NewerThan is not null || state.OlderThan is not null)
+            AddButton("Clear range", () => Apply(state with { NewerThan = null, OlderThan = null }));
+        return row;
+    }
+
     /// <summary>
     /// One card per application, its versions newest first. A version opens the report
     /// narrowed to it, as clicking a version on the web's cards does.
     /// </summary>
     private UIElement? VersionCards(State state, IReadOnlyDictionary<string, Dictionary<string, int>> analysis)
     {
-        var cards = ApplicationsReport.VersionCards(analysis);
+        var cards = ApplicationsReport.VersionCards(analysis).Where(card => card.Total > 0).ToList();
         if (cards.Count == 0) return null;
 
-        var grid = Ui.CardGrid(300, 14);
+        var heading = new DockPanel();
+        var switchView = new Button { MinWidth = 90 };
+        DockPanel.SetDock(switchView, Dock.Right);
+        heading.Children.Add(switchView);
+        var title = Ui.Text("Version Distribution", "TitleTextStyle");
+        title.VerticalAlignment = VerticalAlignment.Center;
+        heading.Children.Add(title);
+
+        var grid = Ui.CardGrid(380, 14);
         grid.MaxColumns = 6;
         grid.Margin = new Thickness(0, 14, 0, 0);
-        foreach (var card in cards.Take(CardLimit))
+        void Draw()
         {
-            var body = new StackPanel();
-            foreach (var (version, count) in card.Versions.Take(8))
-            {
-                var filter = $"{card.App}:{version}";
-                var chosen = state.Versions.Contains(filter, StringComparer.Ordinal);
-                var bar = Charts.Bar("v" + version, count, card.Total, chosen ? Tone.Success : Tone.Info);
-                var next = state with { Type = "versions", Missing = false, Versions = ApplicationsReport.Toggle(state.Versions, filter) };
-                body.Children.Add(Linkable.Wrap(bar, next.Link(),
-                    chosen ? $"Show every version of {card.App}" : $"Show the devices with {card.App} {version}"));
-            }
-            if (card.Versions.Count > 8) body.Children.Add(Ui.Caption($"and {card.Versions.Count - 8:N0} more"));
-            grid.Children.Add(Ui.StatBlock(card.App, $"{card.Total:N0} devices · {card.Versions.Count:N0} versions", "",
-                Accent.Blue, new Border { Padding = new Thickness(20, 4, 20, 14), Child = body }));
+            switchView.Content = _versionListView ? "Donut view" : "List view";
+            grid.Children.Clear();
+            foreach (var card in cards.Take(CardLimit))
+                grid.Children.Add(VersionCard(state, card));
         }
+        switchView.Click += (_, _) => { _versionListView = !_versionListView; Draw(); };
+        Draw();
 
         var panel = new StackPanel();
-        panel.Children.Add(Spaced(Ui.Text("Version Distribution", "TitleTextStyle"), 18));
+        panel.Children.Add(Spaced(heading, 18));
         panel.Children.Add(grid);
         if (cards.Count > CardLimit)
             panel.Children.Add(Spaced(Ui.Caption($"and {cards.Count - CardLimit:N0} more applications"), 6));
         return panel;
+    }
+
+    private UIElement VersionCard(State state, ApplicationsReport.VersionCard card)
+    {
+        var versions = ApplicationsReport.OrderedChartVersions(card);
+        var total = versions.Sum(v => v.Count);
+        var knownCount = versions.Count(v => !ApplicationsReport.IsUnknownVersion(v.Version));
+        bool Chosen(string version) => state.Versions.Contains($"{card.App}:{version}", StringComparer.Ordinal);
+        UIElement LinkVersion(string version, UIElement row)
+        {
+            var filter = $"{card.App}:{version}";
+            var next = state with { Type = "versions", Missing = false, Versions = ApplicationsReport.Toggle(state.Versions, filter) };
+            return Linkable.Wrap(row, next.Link(),
+                Chosen(version) ? $"Clear the {card.App} {VersionLabel(version)} filter" : $"Show the devices with {card.App} {VersionLabel(version)}");
+        }
+
+        FrameworkElement body;
+        if (_versionListView)
+        {
+            var bars = new StackPanel();
+            foreach (var (version, count) in versions)
+                bars.Children.Add(LinkVersion(version,
+                    Charts.Bar(VersionLabel(version), count, total, Chosen(version) ? Tone.Success : Tone.Info)));
+            body = new ScrollViewer { Content = bars, MaxHeight = 192, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        }
+        else
+        {
+            var visible = ApplicationsReport.IndividualChartVersions(versions, total, knownCount);
+            var other = versions.Where((v, i) => !visible.Contains(i)).ToList();
+            var grouped = other.Count > 1;
+            var otherCount = other.Sum(v => v.Count);
+            var maxCount = grouped ? Math.Max(versions.Max(v => v.Count), otherCount) : versions.Max(v => v.Count);
+            var hasSelection = versions.Any(v => Chosen(v.Version));
+            var neutral = Color.FromRgb(107, 114, 128);
+            Brush Swatch(int index) => new SolidColorBrush(index < knownCount ? TemperatureColor(index, knownCount) : neutral);
+            string Stats(int count) => $"{count:N0} ({(double)count / total:0.#%})";
+
+            FrameworkElement Legend(string label, int count, Brush brush, bool selected)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+                var percent = Ui.Caption($"{(double)count / total:0.#%}");
+                percent.Width = 42;
+                percent.TextAlignment = TextAlignment.Right;
+                percent.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(percent, Dock.Right);
+                row.Children.Add(percent);
+
+                const double trackWidth = 64;
+                var text = count.ToString("N0");
+                var countLabel = Ui.Caption(text);
+                countLabel.Foreground = brush is SolidColorBrush solid && solid.Color == neutral ? Brushes.White : Brushes.Black;
+                countLabel.HorizontalAlignment = HorizontalAlignment.Right;
+                countLabel.VerticalAlignment = VerticalAlignment.Center;
+                countLabel.Margin = new Thickness(0, 0, 5, 0);
+                var fill = new Border
+                {
+                    Width = Math.Min(trackWidth, Math.Max(trackWidth * count / maxCount, text.Length * 7 + 12)),
+                    Background = brush, Child = countLabel, CornerRadius = new CornerRadius(4),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                };
+                var track = new Border
+                {
+                    Width = trackWidth, Height = 19, Background = Ui.Brush("SubtleFillBrush"),
+                    Child = fill, CornerRadius = new CornerRadius(4), Margin = new Thickness(6, 0, 0, 0),
+                };
+                DockPanel.SetDock(track, Dock.Right);
+                row.Children.Add(track);
+                var name = Ui.Label(label);
+                name.TextTrimming = TextTrimming.CharacterEllipsis;
+                name.ToolTip = label;
+                if (selected) name.FontWeight = FontWeights.SemiBold;
+                row.Children.Add(name);
+                return row;
+            }
+
+            var segments = new List<(double Value, Brush Brush, string Tip)>();
+            var legend = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var hiddenLegend = new StackPanel();
+            for (var i = 0; i < versions.Count; i++)
+            {
+                var (version, count) = versions[i];
+                var label = VersionLabel(version);
+                var selected = Chosen(version);
+                var brush = Swatch(i);
+                var row = LinkVersion(version, Legend(label, count, brush, selected));
+                if (grouped && !visible.Contains(i))
+                    hiddenLegend.Children.Add(row);
+                else
+                {
+                    legend.Children.Add(row);
+                    segments.Add((count, SegmentBrush(brush, hasSelection && !selected), $"{label} · {Stats(count)}"));
+                }
+            }
+            if (grouped)
+            {
+                var otherSelected = other.Any(v => Chosen(v.Version));
+                var brush = new SolidColorBrush(neutral);
+                var label = $"Other versions ({other.Count:N0})";
+                segments.Add((otherCount, SegmentBrush(brush, hasSelection && !otherSelected), $"{label} · {Stats(otherCount)}"));
+                var expander = Ui.Collapsible(label, hiddenLegend);
+                expander.Header = Legend(label, otherCount, brush, otherSelected);
+                legend.Children.Add(expander);
+            }
+
+            var chartRow = new DockPanel();
+            var donut = Ui.Donut(segments, total, "", "", 118, 21);
+            donut.Margin = new Thickness(0, 0, 12, 0);
+            DockPanel.SetDock(donut, Dock.Left);
+            chartRow.Children.Add(donut);
+            chartRow.Children.Add(legend);
+            body = chartRow;
+        }
+
+        return Ui.StatBlock(card.App, $"{card.Total:N0} devices", "", Accent.Blue,
+            new Border { Padding = new Thickness(16, 4, 16, 14), Child = body });
+    }
+
+    private static string VersionLabel(string version)
+    {
+        if (ApplicationsReport.IsUnknownVersion(version)) return "Unknown";
+        return ApplicationsReport.VersionSortKey(version) == version ? $"v{version}" : version;
+    }
+
+    private static Brush SegmentBrush(Brush brush, bool dimmed)
+    {
+        if (!dimmed) return brush;
+        var copy = brush.Clone();
+        copy.Opacity = 0.35;
+        return copy;
+    }
+
+    private static Color TemperatureColor(int index, int count)
+    {
+        if (count <= 1) return Color.FromRgb(16, 185, 129);
+        var stops = new (byte R, byte G, byte B)[] { (16, 185, 129), (132, 204, 22), (234, 179, 8), (249, 115, 22), (239, 68, 68) };
+        var segment = (double)index / (count - 1) * (stops.Length - 1);
+        var start = (int)segment;
+        var end = Math.Min(start + 1, stops.Length - 1);
+        var t = segment - start;
+        byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * t, MidpointRounding.AwayFromZero);
+        return Color.FromRgb(Mix(stops[start].R, stops[end].R), Mix(stops[start].G, stops[end].G), Mix(stops[start].B, stops[end].B));
     }
 
     public sealed class InstalledRow
@@ -458,6 +647,7 @@ public sealed class ApplicationsReportPage : FleetPage
         IReadOnlyDictionary<string, Dictionary<string, int>> analysis, Action redraw)
     {
         var body = new StackPanel();
+        if (VersionCards(state, analysis) is { } versions) body.Children.Add(versions);
         _switchedOff.IntersectWith(report.Apps.Select(a => a.Name));
         if (report.Apps.Count > 1) body.Children.Add(Spaced(AppToggles(report, redraw), 14));
         if (report.Devices.Count > 0) body.Children.Add(Spaced(Widgets(state, report, redraw), 10));

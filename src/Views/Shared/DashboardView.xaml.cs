@@ -543,9 +543,9 @@ public partial class DashboardView : UserControl
         {
             // Rebuilt for the platform toggle with no link of its own, the report keeps
             // the applications and filters it was showing rather than starting over.
-            var carried = PendingLink is null && _replaced.TryGetValue(tag, out var old) && old is ApplicationsReportPage shown
-                ? shown.CurrentLink() : null;
-            page = new ApplicationsReportPage(carried);
+            var previousReport = _replaced.GetValueOrDefault(tag) as ApplicationsReportPage;
+            var carried = PendingLink is null ? previousReport?.CurrentLink() : null;
+            page = new ApplicationsReportPage(carried, previousReport?.VersionListView ?? false);
         }
         else if (tag.StartsWith("report:", StringComparison.Ordinal))
         {

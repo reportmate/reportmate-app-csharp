@@ -44,6 +44,8 @@ public static class ApplicationsReport
         public IReadOnlyList<string> Apps { get; init; } = [];
         /// <summary>Plain versions, or <c>App:version</c> pairs as the web's version cards write them.</summary>
         public IReadOnlyList<string> Versions { get; init; } = [];
+        public string? OlderThan { get; init; }
+        public string? NewerThan { get; init; }
         public IReadOnlyList<string> Publishers { get; init; } = [];
         public IReadOnlyList<string> Usages { get; init; } = [];
         public IReadOnlyList<string> Catalogs { get; init; } = [];
@@ -83,6 +85,8 @@ public static class ApplicationsReport
                 Missing = string.Equals(read("mode")?.Trim(), "missing", StringComparison.OrdinalIgnoreCase),
                 Apps = List("apps", "application"),
                 Versions = List("versions"),
+                OlderThan = Blank(read("olderThan")),
+                NewerThan = Blank(read("newerThan")),
                 Publishers = List("publishers"),
                 Usages = List("usages", "usage"),
                 Catalogs = List("catalogs", "catalog"),
@@ -101,6 +105,7 @@ public static class ApplicationsReport
             ("period", IsUsage ? Period.ToString(CultureInfo.InvariantCulture) : null),
             ("mode", IsMissing ? "missing" : null),
             ("apps", Join(Apps)), ("versions", Join(Versions)), ("publishers", Join(Publishers)),
+            ("olderThan", OlderThan), ("newerThan", NewerThan),
             ("usages", Join(Usages)), ("catalogs", Join(Catalogs)), ("locations", Join(Locations)),
             ("rooms", Join(Rooms)), ("areas", Join(Areas)), ("fleets", Join(Fleets)),
             ("platform", Platform), ("q", Query));
@@ -287,9 +292,34 @@ public static class ApplicationsReport
             && InAny(state.Fleets, a.Fleet)
             && InAny(state.Areas, a.Area)).ToList();
 
-    /// <summary>The rows for the table: the base rows narrowed to the chosen versions.</summary>
-    public static IReadOnlyList<Installed> WithVersions(IEnumerable<Installed> rows, IReadOnlyList<string> versions) =>
-        versions.Count == 0 ? rows.ToList() : rows.Where(a => versions.Any(v => MatchesVersion(a, v))).ToList();
+    /// <summary>The table rows narrowed by the selected versions and exclusive numeric bounds.</summary>
+    public static IReadOnlyList<Installed> WithVersions(IEnumerable<Installed> rows, IReadOnlyList<string> versions,
+        string? olderThan = null, string? newerThan = null)
+    {
+        var older = NumericVersion(olderThan);
+        var newer = NumericVersion(newerThan);
+        if ((!string.IsNullOrWhiteSpace(olderThan) && older is null)
+            || (!string.IsNullOrWhiteSpace(newerThan) && newer is null)) return [];
+        return rows.Where(a =>
+        {
+            if (older is not null || newer is not null)
+            {
+                var value = NumericVersion(a.Version);
+                if (value is null || (older is not null && VersionComparer.Instance.Compare(value, older) >= 0)
+                    || (newer is not null && VersionComparer.Instance.Compare(value, newer) <= 0)) return false;
+            }
+            return versions.Count == 0 || versions.Any(v => MatchesVersion(a, v));
+        }).ToList();
+    }
+
+    private static string? NumericVersion(string? value)
+    {
+        var segments = VersionSortKey(value?.Trim() ?? "").Split('.');
+        if (segments.Any(segment => segment.Length == 0 || !segment.All(char.IsAsciiDigit))) return null;
+        var length = segments.Length;
+        while (length > 1 && segments[length - 1].All(c => c == '0')) length--;
+        return string.Join(".", segments, 0, length);
+    }
 
     /// <summary>
     /// A version filter: <c>App:1.2</c> matches that version of the app, by its
@@ -597,6 +627,30 @@ public static class ApplicationsReport
                 kv.Value.OrderByDescending(v => v.Key, VersionComparer.Instance).Select(v => (v.Key, v.Value)).ToList()))
             .OrderByDescending(c => c.Total).ThenBy(c => c.App, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    public static bool IsUnknownVersion(string version) =>
+        string.IsNullOrWhiteSpace(version) || string.Equals(version.Trim(), "unknown", StringComparison.OrdinalIgnoreCase);
+
+    public static string VersionSortKey(string version) =>
+        version.Length > 1 && (version[0] is 'v' or 'V') && char.IsAsciiDigit(version[1]) ? version[1..] : version;
+
+    public static IReadOnlyList<(string Version, int Count)> OrderedChartVersions(VersionCard card) =>
+        card.Versions.Where(v => v.Count > 0)
+            .OrderBy(v => IsUnknownVersion(v.Version))
+            .ThenByDescending(v => VersionSortKey(v.Version), VersionComparer.Instance)
+            .ToList();
+
+    public static HashSet<int> IndividualChartVersions(IReadOnlyList<(string Version, int Count)> versions, int total, int knownCount)
+    {
+        // Keep the age endpoints visible. Give the remaining slots to the largest slices.
+        var visible = Enumerable.Range(1, Math.Max(0, versions.Count - 1))
+            .Where(i => i != knownCount - 1 && versions[i].Count >= total * 0.02)
+            .OrderByDescending(i => versions[i].Count)
+            .Take(4).ToHashSet();
+        visible.Add(0);
+        if (knownCount > 0) visible.Add(knownCount - 1);
+        return visible;
+    }
 
     /// <summary>"v2.1 (40), v2.0 (3) +2 more": the versions column of the usage table.</summary>
     public static string VersionsSummary(IReadOnlyDictionary<string, Dictionary<string, int>> analysis, string app)
