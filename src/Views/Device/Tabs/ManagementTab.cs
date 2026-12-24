@@ -247,7 +247,8 @@ public sealed class ManagementTab : DeviceTab
             body.Children.Add(Ui.Spacer(14));
             body.Children.Add(Ui.SectionHeader("Domain Trust Status"));
             body.Children.Add(Ui.Spacer(6));
-            body.Children.Add(Ui.Row("Secure Channel", Ui.Pill(trust.SecureChannelValid ? "Valid" : "Invalid", trust.SecureChannelValid ? Tone.Success : Tone.Error)));
+            if (trust.SecureChannelValid is { } valid)
+                body.Children.Add(Ui.Row("Secure Channel", Ui.Pill(valid ? "Valid" : "Invalid", valid ? Tone.Success : Tone.Error)));
             if (!string.IsNullOrWhiteSpace(trust.DomainName)) body.Children.Add(Ui.Row("Domain", trust.DomainName, semibold: false));
             if (!string.IsNullOrWhiteSpace(trust.DomainController)) body.Children.Add(Ui.Row("Domain Controller", trust.DomainController, semibold: false));
             if (!string.IsNullOrWhiteSpace(trust.TrustStatus)) body.Children.Add(Ui.Row("Trust Status", Ui.Pill(trust.TrustStatus, trust.TrustStatus is "Healthy" or "Success" or "Trusted" ? Tone.Success : Tone.Error)));

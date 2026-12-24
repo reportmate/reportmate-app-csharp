@@ -323,6 +323,7 @@ public static class MacHardwareView
         PercentageOfDrive = d.PercentageOfDrive,
         Category = Enum.TryParse<WinModules.DirectoryCategory>(d.Category, true, out var c) ? c : WinModules.DirectoryCategory.Other,
         Subdirectories = d.Subdirectories.Select(ToWindows).ToList(),
+        MeasurementStatus = d.MeasurementStatus,
     };
 
     private static UIElement? StorageDevices(MacHardwareInfo hw)
