@@ -29,6 +29,9 @@ public sealed class FleetSettingsDocument
     // own column so a reader can tell a stale document from an absent one without
     // having to parse the value first.
     [JsonPropertyName("schemaVersion")] public int? SchemaVersion { get; set; }
+
+    // Also beside the document: the API's answer to whether Installs is shown.
+    [JsonPropertyName("installs")] public JsonElement? Installs { get; set; }
 }
 
 public sealed class FleetSettingsValue
@@ -42,6 +45,11 @@ public sealed class FleetSettingsValue
 
 public static class FleetSettings
 {
-    public static Task<FleetApiClient.FleetResult<FleetSettingsDocument>> GetAsync(CancellationToken ct = default) =>
-        FleetApiClient.Instance.GetTypedAsync<FleetSettingsDocument>("/api/v1/settings", ct);
+    /// <summary>Read the document, and take its answer on Installs when it arrives.</summary>
+    public static async Task<FleetApiClient.FleetResult<FleetSettingsDocument>> GetAsync(CancellationToken ct = default)
+    {
+        var result = await FleetApiClient.Instance.GetTypedAsync<FleetSettingsDocument>("/api/v1/settings", ct);
+        if (result.Ok) InstallsVisibility.Apply(InstallsVisibility.Read(result.Data!.Installs));
+        return result;
+    }
 }

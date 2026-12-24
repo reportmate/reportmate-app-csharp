@@ -62,6 +62,18 @@ public partial class DashboardView : UserControl
         };
         SyncPlatformToggle();
 
+        InstallsVisibility.Changed += OnInstallsVisibilityChanged;
+        // Read at startup, then as often as the pages refresh, so a change made on
+        // the web reaches a window left open.
+        var settings = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+        settings.Tick += async (_, _) => await FleetSettings.GetAsync();
+        Loaded += async (_, _) =>
+        {
+            settings.Start();
+            await FleetSettings.GetAsync();
+        };
+        Unloaded += (_, _) => settings.Stop();
+
         ReportsPage.ReportChosen += id =>
             NavigateTo(id switch
             {
@@ -135,7 +147,7 @@ public partial class DashboardView : UserControl
         // a run of bare words beside the three that had one, where the web and the
         // Mac client give every report its own.
         if (inline)
-            foreach (var area in ReportArea.All) AddTab("report:" + area.Id, area.Title, area.Glyph);
+            foreach (var area in ReportArea.Offered) AddTab("report:" + area.Id, area.Title, area.Glyph);
         else
             AddTab("reports", "Reports", "");
 
@@ -358,6 +370,9 @@ public partial class DashboardView : UserControl
             foreach (var (key, old) in _pages) _replaced[key] = old;
             _pages.Clear();
         }
+        if (tag == "report:installs" && !InstallsVisibility.Show) tag = "dashboard";
+        // Leaving Settings may follow a new connection, with its own answer.
+        if (_current == "Settings" && tag != "Settings") _ = FleetSettings.GetAsync();
         var wasDevice = IsDeviceTag(_current);
         _current = tag;
         // The device page always keeps the full row of report tabs.
@@ -367,6 +382,25 @@ public partial class DashboardView : UserControl
         // the dashboard carries its own, each page has to be given them.
         DashboardResources.Adopt(page);
         ContentFrame.Navigate(page);
+    }
+
+    /// <summary>Rebuild what lists Installs, and leave its report if it is now hidden.</summary>
+    private void OnInstallsVisibilityChanged()
+    {
+        // Device pages keep their data and only change their tab strip.
+        foreach (var device in _pages.Values.OfType<DevicePage>()) device.ApplyInstallsVisibility();
+        foreach (var tag in new[] { "dashboard", "reports", "report:installs" })
+        {
+            _pages.Remove(tag);
+            _replaced.Remove(tag);
+        }
+        _fit = 0;
+        BuildTabs(rebuild: true);
+        if (_current is "dashboard" or "reports" or "report:installs")
+        {
+            Navigate(_current);
+            SyncChecked();
+        }
     }
 
     /// <summary>Switch sections programmatically (a report card, or a device drill-down).</summary>
@@ -387,6 +421,7 @@ public partial class DashboardView : UserControl
     {
         // A link brings its own filters; the host's last query no longer applies.
         _hostDeviceFilter = null;
+        link = InstallsVisibility.Redirect(link, InstallsVisibility.Show);
         switch (link.Section)
         {
             case "settings":
