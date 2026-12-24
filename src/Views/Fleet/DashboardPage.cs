@@ -32,7 +32,8 @@ public sealed class DashboardPage : FleetPage
         bars.Margin = new Thickness(0, 16, 0, 0);
         fleet.Children.Add(bars);
         Stack(status, Skeleton.Card(fleet));
-        Stack(status, Skeleton.Card(Skeleton.InsightBody(InsightShape.Figures)));
+        if (InstallsVisibility.Show)
+            Stack(status, Skeleton.Card(Skeleton.InsightBody(InsightShape.Figures)));
         Stack(status, Skeleton.Card(Skeleton.InsightBody(InsightShape.Bars)));
         Stack(status, Skeleton.Card(Skeleton.InsightBody(InsightShape.Figures)));
 
@@ -73,7 +74,9 @@ public sealed class DashboardPage : FleetPage
 
         // The insight cards draw from the shared model and redraw in place when the
         // insights document lands, which was asked for before the dashboard payload.
-        var hosts = InsightWidgets.All.Select(card => new ContentControl
+        var hosts = InsightWidgets.All
+            .Where(card => InstallsVisibility.ShowsCard(card.Key, InstallsVisibility.Show))
+            .Select(card => new ContentControl
         {
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Top,

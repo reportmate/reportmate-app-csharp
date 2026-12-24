@@ -30,6 +30,10 @@ public sealed record ReportArea(string Id, string Title, string Subtitle, Accent
         new("network", "Network", "Connectivity and addressing", Accent.Teal, ""),
     ];
 
+    /// <summary>The reports to list: all of them, less Installs when the fleet hides it.</summary>
+    public static IEnumerable<ReportArea> Offered =>
+        All.Where(a => InstallsVisibility.Shows(a.Id, InstallsVisibility.Show));
+
     public static ReportArea? ById(string id) =>
         All.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
 }
@@ -51,7 +55,7 @@ public sealed class ReportsPage : FleetPage
         grid.Margin = new Thickness(0, 20, 0, 0);
         // The applications drill-downs are pages of their own on the web, so they get
         // their own cards here rather than being reachable only by a link.
-        var areas = ReportArea.All
+        var areas = ReportArea.Offered
             .Append(new ReportArea("applications/coverage", "Usage Coverage",
                 "Which devices report application usage", Accent.Emerald, ""))
             // Failed check-ins are the only view whose subject is absent from

@@ -86,6 +86,18 @@ public partial class DevicePage : Page
             first = false;
         }
         _active = _tabs[0];
+        ApplyInstallsVisibility();
+    }
+
+    /// <summary>Show or hide the Installs tab, moving to Info if it was the one showing.</summary>
+    public void ApplyInstallsVisibility()
+    {
+        for (var i = 0; i < _tabs.Count; i++)
+        {
+            var shown = InstallsVisibility.Shows(_tabs[i].Id, InstallsVisibility.Show);
+            TabStrip.Children[i].Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            if (!shown && ReferenceEquals(_active, _tabs[i])) ((RadioButton)TabStrip.Children[0]).IsChecked = true;
+        }
     }
 
     /// <summary>
