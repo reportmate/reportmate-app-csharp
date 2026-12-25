@@ -44,6 +44,12 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
           Write-Host "cimipkg $($release.tag_name) from $($asset.name)"
 
+      # src/Api/Generated comes from openapi/openapi.json, the spec of the API
+      # commit named in openapi/api-commit.
+      - name: Generated API types are current
+        shell: pwsh
+        run: .\scripts\generate-api-types.ps1 -Check
+
       - name: Test
         run: dotnet test tests\ReportMate.App.Tests\ReportMate.App.Tests.csproj --configuration Release --logger "console;verbosity=normal"
 
