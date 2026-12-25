@@ -79,121 +79,6 @@
         }
       }
     },
-    "/api/v1/negotiate": {
-      "get": {
-        "tags": [
-          "health",
-          "health"
-        ],
-        "summary": "Signalr Negotiate",
-        "description": "SignalR/WebPubSub negotiate endpoint.\n\nGenerates a client access token for Azure Web PubSub connection. The token\ngrants a live view of the fleet event stream, so callers must authenticate;\nthe dashboard reaches this through the BFF proxy, which supplies the\ninternal secret.",
-        "operationId": "signalr_negotiate_api_v1_negotiate_get",
-        "parameters": [
-          {
-            "name": "device",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "dashboard",
-              "title": "Device"
-            }
-          },
-          {
-            "name": "X-API-PASSPHRASE",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Api-Passphrase"
-            }
-          },
-          {
-            "name": "X-Client-Passphrase",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Client-Passphrase"
-            }
-          },
-          {
-            "name": "X-Internal-Secret",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Internal-Secret"
-            }
-          },
-          {
-            "name": "X-MS-CLIENT-PRINCIPAL-ID",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Ms-Client-Principal-Id"
-            }
-          },
-          {
-            "name": "X-API-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Api-Key"
-            }
-          },
-          {
-            "name": "Authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "X-Forwarded-For",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Forwarded-For"
-            }
-          },
-          {
-            "name": "User-Agent",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "User-Agent"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/devices": {
       "get": {
         "tags": [
@@ -6720,6 +6605,108 @@
         }
       }
     },
+    "/api/v1/events/stream": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Stream Changes",
+        "description": "Server-sent events that say when new data has been stored.\n\nEvents: `hello` on connect, `change` when a device report has been\ncommitted, and `ping` as a heartbeat. None of them carries data; fetch it\nfrom the read endpoints. The stream ends after a few minutes and the client\nis expected to reconnect. Returns 404 unless `EVENT_STREAM_ENABLED=true`.",
+        "operationId": "stream_changes_api_v1_events_stream_get",
+        "parameters": [
+          {
+            "name": "X-API-PASSPHRASE",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Api-Passphrase"
+            }
+          },
+          {
+            "name": "X-Client-Passphrase",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Passphrase"
+            }
+          },
+          {
+            "name": "X-Internal-Secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          },
+          {
+            "name": "X-MS-CLIENT-PRINCIPAL-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Ms-Client-Principal-Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Forwarded-For",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Forwarded-For"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard": {
       "get": {
         "tags": [
@@ -8627,7 +8614,7 @@
           "settings"
         ],
         "summary": "Put Settings",
-        "description": "Replace the org-scoped settings document.\n\nRestricted to internal-service callers (the Next.js proxy, which enforces the\nadmin role). The fleet passphrase and managed identities cannot reach this.",
+        "description": "Replace the org-scoped settings document.\n\nNeeds an admin. The fleet passphrase and managed identities cannot reach this.",
         "operationId": "put_settings_api_v1_settings_put",
         "parameters": [
           {
@@ -8748,7 +8735,7 @@
           "settings"
         ],
         "summary": "Discover Inventory Keys",
-        "description": "Discover the inventory keys present across the fleet, with sample values.\n\nRestricted to internal-service callers (the admin-gated proxy), since the\nsample values can expose inventory data. Powers the onboarding wizard's\nfield-mapping step so admins can map whatever keys their Inventory.yaml emits.",
+        "description": "Discover the inventory keys present across the fleet, with sample values.\n\nNeeds an admin, since the sample values can expose inventory data. Powers the onboarding wizard's\nfield-mapping step so admins can map whatever keys their Inventory.yaml emits.",
         "operationId": "discover_inventory_keys_api_v1_settings_inventory_discover_get",
         "parameters": [
           {
