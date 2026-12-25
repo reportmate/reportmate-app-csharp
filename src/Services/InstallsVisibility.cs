@@ -28,7 +28,7 @@ public static class InstallsVisibility
     /// <summary>Only an explicit false hides Installs, so an older server changes nothing.</summary>
     public static bool Read(JsonElement? installs) =>
         !(installs is { ValueKind: JsonValueKind.Object } section
-          && section.TryGetProperty("show", out var show)
+          && section.TryGetProperty(ApiNames.Json(nameof(ReportMate.Api.InstallsVisibility.Show)), out var show)
           && show.ValueKind == JsonValueKind.False);
 
     /// <summary>Whether the report or device tab with this name is offered.</summary>

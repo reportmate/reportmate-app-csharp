@@ -21,6 +21,10 @@
     <Compile Include="..\..\src\Services\DeepLink.cs" Link="DeepLink.cs" />
     <Compile Include="..\..\src\Services\InstallStatus.cs" Link="InstallStatus.cs" />
     <Compile Include="..\..\src\Services\InstallsVisibility.cs" Link="InstallsVisibility.cs" />
+    <Compile Include="..\..\src\Services\ApiNames.cs" Link="ApiNames.cs" />
+    <Compile Include="..\..\src\Services\FleetEvents.cs" Link="FleetEvents.cs" />
+    <Compile Include="..\..\src\Services\FleetSettingsDocument.cs" Link="FleetSettingsDocument.cs" />
+    <Compile Include="..\..\src\Api\Generated\ApiTypes.g.cs" Link="ApiTypes.g.cs" />
     <Compile Include="..\..\src\Views\Fleet\Management.cs" Link="Management.cs" />
     <Compile Include="..\..\src\Views\Fleet\Hardware.cs" Link="Hardware.cs" />
     <Compile Include="..\..\src\Views\Fleet\Insights.cs" Link="Insights.cs" />

@@ -3,6 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using ReportMate.App.Services;
 using ReportMate.App.Views.Shared;
+using Failure = ReportMate.Api.IngestFailure;
+using Reason = ReportMate.Api.IngestFailureReason;
+using Response = ReportMate.Api.IngestFailuresResponse;
 
 namespace ReportMate.App.Views.Fleet;
 
@@ -88,7 +91,7 @@ public sealed class FailuresPage : FleetPage
         }
 
         var root = result.Data!.RootElement;
-        var counts = root.TryGetProperty("counts", out var c) ? c : default;
+        var counts = root.TryGetProperty(ApiNames.Json(nameof(Response.Counts)), out var c) ? c : default;
 
         // The three counts are always all present, so the switch doubles as the
         // proportion: five rejections beside forty thousand repairs is a different
@@ -115,32 +118,32 @@ public sealed class FailuresPage : FleetPage
         }
         page.Children.Add(switcher);
 
-        var total = CoveragePage.Int(root, "total");
+        var total = CoveragePage.Int(root, ApiNames.Json(nameof(Response.Total)));
 
-        if (root.TryGetProperty("summary", out var summary) && summary.ValueKind == JsonValueKind.Array)
+        if (root.TryGetProperty(ApiNames.Json(nameof(Response.Summary)), out var summary) && summary.ValueKind == JsonValueKind.Array)
             page.Children.Add(ReasonCard(summary));
 
         var rows = new List<FailureRow>();
-        if (root.TryGetProperty("failures", out var failures) && failures.ValueKind == JsonValueKind.Array)
+        if (root.TryGetProperty(ApiNames.Json(nameof(Response.Failures)), out var failures) && failures.ValueKind == JsonValueKind.Array)
             foreach (var f in failures.EnumerateArray())
             {
                 // A rejected check-in usually has no device name: the name is
                 // something the server learns from a check-in that succeeded.
-                var name = CoveragePage.Str(f, "deviceName");
-                var code = CoveragePage.Str(f, "reason");
+                var name = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.DeviceName)));
+                var code = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.Reason)));
                 rows.Add(new FailureRow
                 {
                     Device = name.Length > 0 ? name : "Unknown device",
-                    Serial = CoveragePage.Str(f, "serialNumber"),
-                    Platform = CoveragePage.Str(f, "platform"),
+                    Serial = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.SerialNumber))),
+                    Platform = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.Platform))),
                     Reason = FailureReason.Label(code),
                     Code = code,
-                    Kind = CoveragePage.Str(f, "failureType"),
-                    Status = CoveragePage.Str(f, "statusCode"),
-                    Client = CoveragePage.Str(f, "clientVersion"),
-                    When = Relative(CoveragePage.Str(f, "ts")),
-                    At = Instant(CoveragePage.Str(f, "ts")),
-                    Detail = CoveragePage.Str(f, "detail"),
+                    Kind = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.FailureType))),
+                    Status = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.StatusCode))),
+                    Client = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.ClientVersion))),
+                    When = Relative(CoveragePage.Str(f, ApiNames.Json(nameof(Failure.Ts)))),
+                    At = Instant(CoveragePage.Str(f, ApiNames.Json(nameof(Failure.Ts)))),
+                    Detail = CoveragePage.Str(f, ApiNames.Json(nameof(Failure.Detail))),
                 });
             }
 
@@ -188,17 +191,17 @@ public sealed class FailuresPage : FleetPage
     {
         var reasons = new StackPanel();
         var worst = summary.EnumerateArray()
-            .OrderByDescending(r => CoveragePage.Int(r, "count")).Take(8).ToList();
-        var top = worst.Count > 0 ? CoveragePage.Int(worst[0], "count") : 0;
+            .OrderByDescending(r => CoveragePage.Int(r, ApiNames.Json(nameof(Reason.Count)))).Take(8).ToList();
+        var top = worst.Count > 0 ? CoveragePage.Int(worst[0], ApiNames.Json(nameof(Reason.Count))) : 0;
 
         foreach (var reason in worst)
         {
-            var code = CoveragePage.Str(reason, "reason");
-            var devices = CoveragePage.Int(reason, "devices");
+            var code = CoveragePage.Str(reason, ApiNames.Json(nameof(Reason.Reason)));
+            var devices = CoveragePage.Int(reason, ApiNames.Json(nameof(Reason.Devices)));
             var label = FailureReason.Label(code);
             var bar = Charts.Bar(
                 $"{label} · {devices:N0} {(devices == 1 ? "device" : "devices")}",
-                CoveragePage.Int(reason, "count"), top, Copy.Tone);
+                CoveragePage.Int(reason, ApiNames.Json(nameof(Reason.Count))), top, Copy.Tone);
 
             var row = new Border
             {
