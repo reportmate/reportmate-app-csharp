@@ -274,7 +274,7 @@ public sealed class StorageVisualization : ContentControl
         var health = Ui.Row("Drive Overview", Ui.Pill($"{Format.OrUnknown(device.Health)} Health", device.Health is "Good" or "Healthy" or "OK" ? Tone.Success : Tone.Warning));
         health.Margin = new Thickness(0, 10, 0, 4);
         left.Children.Add(health);
-        var donut = Ui.Donut(dirs.Select(d => (Value: (double)d.Size, Brush: Ui.CategoryBrush(d.Category.ToString(), d.Name), Tip: $"{d.Name}: {Format.Bytes(d.Size, 1)}")),
+        var donut = Ui.Donut(dirs.Select(d => (Value: (double)d.Size, Brush: Ui.CategoryBrush(d.Category.ToString(), d.Name), Tip: $"{d.Name}: {Format.DirectorySize(d.Size, d.MeasurementStatus)}")),
             device.Capacity, $"{usedPct}%", "Used");
         donut.Margin = new Thickness(0, 8, 0, 12);
         donut.HorizontalAlignment = HorizontalAlignment.Center;
@@ -293,7 +293,9 @@ public sealed class StorageVisualization : ContentControl
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var titles = new StackPanel();
         titles.Children.Add(Ui.SectionHeader("Directory Breakdown"));
-        titles.Children.Add(Ui.Caption($"{dirs.Count} root directories, sorted by size. Click a directory to expand it."));
+        var incomplete = dirs.Count(d => Format.MeasurementNote(d.MeasurementStatus) is not null);
+        var unmeasured = incomplete > 0 ? $" {incomplete} not measured in full." : "";
+        titles.Children.Add(Ui.Caption($"{dirs.Count} root directories, sorted by size.{unmeasured} Click a directory to expand it."));
         header.Children.Add(titles);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var expandAll = new Button { Content = "Expand All", Padding = new Thickness(8, 3, 8, 3) };
@@ -339,12 +341,12 @@ public sealed class StorageVisualization : ContentControl
         Grid.SetColumn(names, 1);
         row.Children.Add(names);
         var sizes = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var size = Ui.Text(Format.Bytes(dir.Size, 1));
+        var size = Ui.Text(Format.DirectorySize(dir.Size, dir.MeasurementStatus));
         size.FontWeight = FontWeights.SemiBold;
         size.TextAlignment = TextAlignment.Right;
         size.Margin = new Thickness(0);
         sizes.Children.Add(size);
-        var pct = Ui.Caption($"{dir.PercentageOfDrive:F1}% of drive");
+        var pct = Ui.Caption(Format.MeasurementNote(dir.MeasurementStatus) ?? $"{dir.PercentageOfDrive:F1}% of drive");
         pct.TextAlignment = TextAlignment.Right;
         sizes.Children.Add(pct);
         Grid.SetColumn(sizes, 2);

@@ -230,7 +230,8 @@ public sealed record MacHardwareInfo
         Category: MacJson.Str(d, "category") ?? "Other",
         FileCount: MacJson.Int(d, "fileCount") ?? 0,
         PercentageOfDrive: MacJson.Num(d, "percentageOfDrive") ?? 0,
-        Subdirectories: MacJson.Arr(d, "subdirectories").Select(Directory).ToList());
+        Subdirectories: MacJson.Arr(d, "subdirectories").Select(Directory).ToList(),
+        MeasurementStatus: MacJson.Str(d, "measurementStatus"));
 
     private static MacDisplay Display(JsonElement d) => new(
         Name: MacJson.Str(d, "name") ?? "Unknown Display",
@@ -292,7 +293,7 @@ public sealed record MacStorageDevice(
 
 public sealed record MacStorageDirectory(
     string Name, string Path, double Size, string Category, int FileCount, double PercentageOfDrive,
-    IReadOnlyList<MacStorageDirectory> Subdirectories);
+    IReadOnlyList<MacStorageDirectory> Subdirectories, string? MeasurementStatus);
 
 public sealed record MacDisplay(
     string Name, string? SerialNumber, string? Resolution, string? ScaledResolution, string? DisplayType,

@@ -96,6 +96,25 @@ public static class Format
     public static string Bytes(double bytes, int decimals = 2) =>
         ToLong(bytes) is { } whole ? Bytes(whole, decimals) : Dash;
 
+    /// <summary>
+    /// A measured folder size. The client marks each one "complete", "partial" (the size is
+    /// a lower bound) or "unknown" (the size says nothing); unmarked sizes show as they are.
+    /// </summary>
+    public static string DirectorySize(long bytes, string? measurementStatus, int decimals = 1) => measurementStatus switch
+    {
+        "unknown" => "Unknown",
+        "partial" => $"At least {Bytes(bytes, decimals)}",
+        _ => Bytes(bytes, decimals),
+    };
+
+    /// <summary>Why a folder size is missing or short, or null when there is nothing to explain.</summary>
+    public static string? MeasurementNote(string? measurementStatus) => measurementStatus switch
+    {
+        "unknown" => "Could not be read",
+        "partial" => "Not read in full",
+        _ => null,
+    };
+
     public static string Gigabytes(long bytes)
     {
         if (bytes <= 0) return "Unknown";
