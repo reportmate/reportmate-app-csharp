@@ -13350,6 +13350,28 @@
             ],
             "title": "Status"
           },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivedat"
+          },
           "assetTag": {
             "anyOf": [
               {
@@ -13528,6 +13550,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/InventorySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkSummary"
               },
               {
                 "type": "null"
@@ -14459,6 +14491,24 @@
         "type": "object",
         "title": "InventorySummary",
         "description": "Trimmed inventory data returned in bulk responses."
+      },
+      "NetworkSummary": {
+        "properties": {
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          }
+        },
+        "type": "object",
+        "title": "NetworkSummary",
+        "description": "Trimmed network data returned in bulk responses."
       },
       "OidcConfig": {
         "properties": {

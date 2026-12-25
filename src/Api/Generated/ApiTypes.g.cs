@@ -115,6 +115,12 @@ namespace ReportMate.Api
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         public string? Status { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("archived")]
+        public bool? Archived { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("archivedAt")]
+        public string? ArchivedAt { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("assetTag")]
         public string? AssetTag { get; set; } = default!;
 
@@ -180,6 +186,9 @@ namespace ReportMate.Api
 
         [System.Text.Json.Serialization.JsonPropertyName("inventory")]
         public InventorySummary? Inventory { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("network")]
+        public NetworkSummary? Network { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -717,6 +726,27 @@ namespace ReportMate.Api
 
         [System.Text.Json.Serialization.JsonPropertyName("fleet")]
         public string? Fleet { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    /// <summary>
+    /// Trimmed network data returned in bulk responses.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class NetworkSummary
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("hostname")]
+        public string? Hostname { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
